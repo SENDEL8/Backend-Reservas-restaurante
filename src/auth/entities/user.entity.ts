@@ -21,10 +21,16 @@ export class User {
 
   @BeforeInsert()
   async hashPassword() {
+    console.log('Hashing password before insert...');
+    console.log('Original password:', this.contrasena);
     this.contrasena = await bcrypt.hash(this.contrasena, 10);
+    console.log('Hashed password:', this.contrasena);
   }
 
   async validatePassword(password: string): Promise<boolean> {
+    console.log('Validating password...');
+    console.log('Input password:', password);
+    console.log('Stored hashed password:', this.contrasena);
     return bcrypt.compare(password, this.contrasena);
   }
 }

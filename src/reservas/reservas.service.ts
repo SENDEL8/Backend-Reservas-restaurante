@@ -6,7 +6,6 @@ import { CreateReservaDto } from './dto/create-reserva.dto';
 import { UpdateReservaDto } from './dto/update-reserva.dto';
 import { Mesa } from '../mesas/entities/mesa.entity';
 import { Cliente } from '../clientes/entities/cliente.entity';
-import { ReservasRepository } from './reservas.repository';
 
 @Injectable()
 export class ReservasService {
@@ -14,12 +13,31 @@ export class ReservasService {
   private readonly HORARIO_CIERRE = '22:00';
 
   constructor(
-    private readonly reservasRepository: ReservasRepository,
+    @InjectRepository(Reserva)
+    private readonly reservaRepository: Repository<Reserva>,
     @InjectRepository(Mesa)
     private readonly mesaRepository: Repository<Mesa>,
     @InjectRepository(Cliente)
     private readonly clienteRepository: Repository<Cliente>,
   ) {}
+
+  private async verificarDisponibilidad(fecha: string, horaInicio: string, horaFin: string, mesaId: number, reservaIdToExclude?: number): Promise<boolean> {
+    const query = this.reservaRepository.createQueryBuilder('reserva')
+      .where('reserva.mesa.id = :mesaId', { mesaId })
+      .andWhere('reserva.fecha = :fecha', { fecha })
+      .andWhere('reserva.estado NOT IN (:...estados)', { estados: ['cancelada', 'completada'] })
+      .andWhere(
+        '(reserva.horaInicio < :horaFin AND reserva.horaFin > :horaInicio)',
+        { horaInicio, horaFin }
+      );
+
+    if (reservaIdToExclude) {
+      query.andWhere('reserva.id != :reservaIdToExclude', { reservaIdToExclude });
+    }
+
+    const count = await query.getCount();
+    return count === 0; // Returns true if no overlapping reservations are found
+  }
 
   async create(createReservaDto: CreateReservaDto): Promise<Reserva> {
     const { clienteId, mesaId, fecha, horaInicio, horaFin, personas } = createReservaDto;
@@ -34,26 +52,26 @@ export class ReservasService {
       throw new BadRequestException(`La mesa solo tiene capacidad para ${mesa.capacidad} personas.`);
     }
 
-    const isDisponible = await this.reservasRepository.verificarDisponibilidad(fecha, horaInicio, horaFin, mesaId);
+    const isDisponible = await this.verificarDisponibilidad(fecha, horaInicio, horaFin, mesaId);
     if (!isDisponible) {
       throw new BadRequestException('La mesa ya está reservada en ese horario.');
     }
 
-    const nuevaReserva = this.reservasRepository.create({
+    const nuevaReserva = this.reservaRepository.create({
       ...createReservaDto,
       cliente,
       mesa,
     });
 
-    return this.reservasRepository.save(nuevaReserva);
+    return this.reservaRepository.save(nuevaReserva);
   }
 
   async findAll(): Promise<Reserva[]> {
-    return this.reservasRepository.find();
+    return this.reservaRepository.find();
   }
 
   async findOne(id: number): Promise<Reserva> {
-    const reserva = await this.reservasRepository.findOne({ where: { id } });
+    const reserva = await this.reservaRepository.findOne({ where: { id } });
     if (!reserva) {
       throw new NotFoundException(`Reserva con ID ${id} no encontrada`);
     }
@@ -61,7 +79,7 @@ export class ReservasService {
   }
 
   async findDisponibilidad(fecha: string, hora: string, personas: number): Promise<Mesa[]> {
-    const subQuery = this.reservasRepository.createQueryBuilder('reserva')
+    const subQuery = this.reservaRepository.createQueryBuilder('reserva')
       .select('reserva.mesa.id')
       .where('reserva.fecha = :fecha', { fecha })
       .andWhere(':hora BETWEEN reserva.horaInicio AND reserva.horaFin', { hora })
@@ -76,23 +94,23 @@ export class ReservasService {
 
   async findReservasDelDia(): Promise<Reserva[]> {
     const hoy = new Date().toISOString().split('T')[0];
-    return this.reservasRepository.find({ where: { fecha: hoy } });
+    return this.reservaRepository.find({ where: { fecha: hoy } });
   }
 
   async update(id: number, updateReservaDto: UpdateReservaDto): Promise<Reserva> {
     const reserva = await this.findOne(id);
-    this.reservasRepository.merge(reserva, updateReservaDto);
-    return this.reservasRepository.save(reserva);
+    this.reservaRepository.merge(reserva, updateReservaDto);
+    return this.reservaRepository.save(reserva);
   }
 
   async cancelarReserva(id: number): Promise<Reserva> {
     const reserva = await this.findOne(id);
     reserva.estado = 'cancelada';
-    return this.reservasRepository.save(reserva);
+    return this.reservaRepository.save(reserva);
   }
 
   async remove(id: number): Promise<void> {
-    const result = await this.reservasRepository.delete(id);
+    const result = await this.reservaRepository.delete(id);
     if (result.affected === 0) {
       throw new NotFoundException(`Reserva con ID ${id} no encontrada`);
     }

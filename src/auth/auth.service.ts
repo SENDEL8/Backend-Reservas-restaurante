@@ -44,7 +44,7 @@ export class AuthService {
     const { usuario, contrasena } = loginDto;
     const user = await this.userRepository.findOne({ where: { usuario } });
 
-    if (user && (await user.validatePassword(contrasena))) {
+    if (user && user.contrasena && (await user.validatePassword(contrasena))) {
       const payload = { usuario: user.usuario, sub: user.id, rol: user.rol.rol };
       return {
         accessToken: this.jwtService.sign(payload),
@@ -63,12 +63,40 @@ export class AuthService {
 
   // Seed roles if they don't exist
   async onModuleInit() {
-    for (const roleName of Object.values(RoleName)) {
-        let role = await this.roleRepository.findOne({ where: { rol: roleName } });
-        if (!role) {
-            role = this.roleRepository.create({ rol: roleName });
-            await this.roleRepository.save(role);
-        }
+    // Seed roles if they don't exist
+    const rolesToSeed = [RoleName.ADMIN, RoleName.RECEPCIONISTA, RoleName.VIEWER];
+    const createdRoles: { [key in RoleName]?: Role } = {};
+
+    for (const roleName of rolesToSeed) {
+      let role = await this.roleRepository.findOne({ where: { rol: roleName } });
+      if (!role) {
+        role = this.roleRepository.create({ rol: roleName });
+        await this.roleRepository.save(role);
+      }
+      createdRoles[roleName] = role;
+    }
+
+    // Create admin user if it doesn't exist
+    const adminUsername = 'admin';
+    const adminPassword = 'admin123'; // The BeforeInsert hook in User entity will hash this
+    const adminRole = createdRoles[RoleName.ADMIN];
+
+    if (adminRole) {
+      const existingAdmin = await this.userRepository.findOne({ where: { usuario: adminUsername } });
+
+      if (!existingAdmin) {
+        const adminUser = this.userRepository.create({
+          nombre: 'Administrador',
+          usuario: adminUsername,
+          contrasena: adminPassword,
+          rol: adminRole,
+        });
+        await this.userRepository.save(adminUser);
+        console.log('Admin user created successfully.');
+        console.log(`Admin user '${adminUsername}' created with password '${adminPassword}' (will be hashed).`);
+      }
+    } else {
+      console.error('Admin role not found, cannot create admin user.');
     }
   }
 }
