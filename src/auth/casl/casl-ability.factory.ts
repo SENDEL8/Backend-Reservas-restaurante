@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Ability, AbilityBuilder, AbilityClass, ExtractSubjectType, InferSubjects } from '@casl/ability';
 import { User } from '../entities/user.entity';
-import { RoleName } from '../entities/role.entity';
+import { Role, RoleName } from '../entities/role.entity'; // Import Role
 import { Mesa } from '../../mesas/entities/mesa.entity';
 import { Cliente } from '../../clientes/entities/cliente.entity';
 import { Reserva } from '../../reservas/entities/reserva.entity';
@@ -14,7 +14,7 @@ export enum Action {
   Delete = 'delete',
 }
 
-export type Subjects = InferSubjects<typeof Mesa | typeof Cliente | typeof Reserva | typeof User | 'all'>;
+export type Subjects = InferSubjects<typeof Mesa | typeof Cliente | typeof Reserva | typeof User | typeof Role | 'all'>;
 
 export type AppAbility = Ability<[Action, Subjects]>;
 

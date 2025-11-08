@@ -61,6 +61,40 @@ export class AuthService {
     return user;
   }
 
+  // New methods for user and role management
+  async findAllUsers(): Promise<User[]> {
+    return this.userRepository.find({ relations: ['rol'] });
+  }
+
+  async findOneUser(id: number): Promise<User> {
+    const user = await this.userRepository.findOne({ where: { id }, relations: ['rol'] });
+    if (!user) {
+      throw new NotFoundException(`Usuario con ID ${id} no encontrado`);
+    }
+    return user;
+  }
+
+  async updateUserRole(id: number, roleName: RoleName): Promise<User> {
+    const user = await this.findOneUser(id);
+    const role = await this.roleRepository.findOne({ where: { rol: roleName } });
+    if (!role) {
+      throw new NotFoundException(`Rol '${roleName}' no encontrado`);
+    }
+    user.rol = role;
+    return this.userRepository.save(user);
+  }
+
+  async deleteUser(id: number): Promise<void> {
+    const result = await this.userRepository.delete(id);
+    if (result.affected === 0) {
+      throw new NotFoundException(`Usuario con ID ${id} no encontrado`);
+    }
+  }
+
+  async findAllRoles(): Promise<Role[]> {
+    return this.roleRepository.find();
+  }
+
   // Seed roles if they don't exist
   async onModuleInit() {
     // Seed roles if they don't exist
