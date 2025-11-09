@@ -26,7 +26,7 @@ export class Reserva {
   personas: number;
 
   @Column({ default: 'pendiente' })
-  estado: 'pendiente' | 'confirmada' | 'cancelada' | 'completada';
+  estado: 'pendiente' | 'confirmada' | 'cancelada' | 'completada' | 'en_curso';
 
   @Column({ nullable: true })
   notas: string;

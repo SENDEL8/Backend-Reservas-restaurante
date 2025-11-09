@@ -109,8 +109,22 @@ export class ReservasService {
     return updatedReserva;
   }
 
+  async confirmarReserva(id: number): Promise<Reserva> {
+    const reserva = await this.findOne(id);
+    if (reserva.estado === 'pendiente') {
+      reserva.estado = 'confirmada';
+      const confirmedReserva = await this.reservaRepository.save(reserva);
+      this.eventsGateway.sendUpdate('reservas_updated');
+      return confirmedReserva;
+    }
+    throw new BadRequestException('Solo se pueden confirmar reservas pendientes.');
+  }
+
   async cancelarReserva(id: number): Promise<Reserva> {
     const reserva = await this.findOne(id);
+    if (reserva.estado === 'completada' || reserva.estado === 'cancelada') {
+      throw new BadRequestException('No se puede cancelar una reserva ya finalizada o cancelada.');
+    }
     reserva.estado = 'cancelada';
     const cancelledReserva = await this.reservaRepository.save(reserva);
     this.eventsGateway.sendUpdate('reservas_updated');

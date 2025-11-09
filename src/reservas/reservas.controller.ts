@@ -48,6 +48,11 @@ export class ReservasController {
     return this.reservasService.cancelarReserva(id);
   }
 
+  @Patch(':id/confirmar')
+  confirmar(@Param('id', ParseIntPipe) id: number): Promise<Reserva> {
+    return this.reservasService.confirmarReserva(id);
+  }
+
   @Delete(':id')
   remove(@Param('id', ParseIntPipe) id: number): Promise<void> {
     return this.reservasService.remove(id);

@@ -4,6 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Mesa } from '../mesas/entities/mesa.entity';
 import { Reserva } from '../reservas/entities/reserva.entity';
+import { EventsGateway } from '../events/events.gateway';
 
 @Injectable()
 export class TasksService {
@@ -14,6 +15,7 @@ export class TasksService {
     private readonly mesaRepository: Repository<Mesa>,
     @InjectRepository(Reserva)
     private readonly reservaRepository: Repository<Reserva>,
+    private readonly eventsGateway: EventsGateway,
   ) {}
 
   @Cron(CronExpression.EVERY_MINUTE)
@@ -28,7 +30,7 @@ export class TasksService {
       where: {
         fecha: fechaActual,
         horaInicio: horaActual,
-        estado: 'confirmada', // o 'pendiente' si tambien aplica
+        estado: 'confirmada',
       },
       relations: ['mesa'],
     });
@@ -37,9 +39,16 @@ export class TasksService {
       this.logger.log(`Encontradas ${reservasQueInician.length} reservas que inician ahora.`);
       for (const reserva of reservasQueInician) {
         if (reserva.mesa) {
+          // Update reservation status to en_curso
+          reserva.estado = 'en_curso';
+          await this.reservaRepository.save(reserva);
+          this.eventsGateway.sendUpdate('reservas_updated');
+
+          // Update mesa status to ocupada
           this.logger.log(`Cambiando estado de mesa ${reserva.mesa.id} a 'ocupada'.`);
           reserva.mesa.estado = 'ocupada';
           await this.mesaRepository.save(reserva.mesa);
+          this.eventsGateway.sendUpdate('mesas_updated');
         }
       }
     }
@@ -57,7 +66,7 @@ export class TasksService {
       where: {
         fecha: fechaActual,
         horaFin: horaActual,
-        estado: 'confirmada', // o el estado que tenga cuando está activa
+        estado: 'en_curso',
       },
       relations: ['mesa'],
     });
@@ -66,13 +75,18 @@ export class TasksService {
       this.logger.log(`Encontradas ${reservasQueTerminan.length} reservas que terminan ahora.`);
       for (const reserva of reservasQueTerminan) {
         if (reserva.mesa) {
-          // Verificar si hay otra reserva que empiece justo ahora para la misma mesa
+          // Update reservation status to completada
+          reserva.estado = 'completada';
+          await this.reservaRepository.save(reserva);
+          this.eventsGateway.sendUpdate('reservas_updated');
+
+          // Check for back-to-back reservation
           const proximaReserva = await this.reservaRepository.findOne({
             where: {
               mesa: { id: reserva.mesa.id },
               fecha: fechaActual,
               horaInicio: horaActual,
-              estado: 'confirmada',
+              estado: 'confirmada', // Check for a confirmed reservation starting now
             }
           });
 
@@ -80,8 +94,9 @@ export class TasksService {
             this.logger.log(`Cambiando estado de mesa ${reserva.mesa.id} a 'disponible'.`);
             reserva.mesa.estado = 'disponible';
             await this.mesaRepository.save(reserva.mesa);
+            this.eventsGateway.sendUpdate('mesas_updated');
           } else {
-            this.logger.log(`La mesa ${reserva.mesa.id} tiene una reserva consecutiva. No se cambia el estado.`);
+            this.logger.log(`La mesa ${reserva.mesa.id} tiene una reserva consecutiva. No se cambia el estado a disponible.`);
           }
         }
       }
