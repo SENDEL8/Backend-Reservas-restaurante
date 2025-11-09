@@ -20,4 +20,7 @@ export class Cliente {
 
   @OneToMany(() => Reserva, (reserva) => reserva.cliente)
   reservas: Reserva[];
+
+  // This property will be populated dynamically and is not a database column
+  reservationCount?: number;
 }

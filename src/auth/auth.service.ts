@@ -125,7 +125,7 @@ export class AuthService {
   // Seed roles if they don't exist
   async onModuleInit() {
     // Seed roles if they don't exist
-    const rolesToSeed = [RoleName.ADMIN, RoleName.RECEPCIONISTA, RoleName.VIEWER];
+    const rolesToSeed = [RoleName.ADMIN, RoleName.RECEPCIONISTA];
     const createdRoles: { [key in RoleName]?: Role } = {};
 
     for (const roleName of rolesToSeed) {

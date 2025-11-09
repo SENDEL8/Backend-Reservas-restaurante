@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Ability, AbilityBuilder, AbilityClass, ExtractSubjectType, InferSubjects } from '@casl/ability';
 import { User } from '../entities/user.entity';
-import { Role, RoleName } from '../entities/role.entity'; // Import Role
+import { Role, RoleName } from '../entities/role.entity';
 import { Mesa } from '../../mesas/entities/mesa.entity';
 import { Cliente } from '../../clientes/entities/cliente.entity';
 import { Reserva } from '../../reservas/entities/reserva.entity';
@@ -26,13 +26,28 @@ export class CaslAbilityFactory {
     if (user.rol.rol === RoleName.ADMIN) {
       can(Action.Manage, 'all'); // Admins can do anything
     } else if (user.rol.rol === RoleName.RECEPCIONISTA) {
-      can(Action.Manage, Reserva);
-      can(Action.Read, Mesa);
-      can(Action.Read, Cliente);
+      // Recepcionista can read everything
+      can(Action.Read, 'all');
+      can(Action.Read, Mesa); // Explicitly allow reading Mesa
+
+      // Recepcionista can create clients
       can(Action.Create, Cliente);
-      can(Action.Update, Cliente);
-    } else {
-      can(Action.Read, 'all'); // Viewers can read everything
+      // But cannot update or delete clients
+      cannot(Action.Update, Cliente);
+      cannot(Action.Delete, Cliente);
+
+      // Recepcionista can create reservations
+      can(Action.Create, Reserva);
+      // Can confirm and cancel reservations
+      can(Action.Update, Reserva, 'estado', { estado: 'confirmada' });
+      can(Action.Update, Reserva, 'estado', { estado: 'cancelada' });
+
+      // Cannot manage (create, update, delete) Mesas
+      cannot(Action.Manage, Mesa);
+      // Cannot manage (create, update, delete) Users
+      cannot(Action.Manage, User);
+      // Cannot delete any entity generally
+      cannot(Action.Delete, 'all');
     }
 
     return build({

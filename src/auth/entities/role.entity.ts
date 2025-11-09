@@ -4,7 +4,6 @@ import { User } from './user.entity';
 export enum RoleName {
   ADMIN = 'admin',
   RECEPCIONISTA = 'recepcionista',
-  VIEWER = 'viewer',
 }
 
 @Entity('roles')

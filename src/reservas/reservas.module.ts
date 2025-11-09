@@ -6,10 +6,12 @@ import { Reserva } from './entities/reserva.entity';
 import { Mesa } from '../mesas/entities/mesa.entity';
 import { Cliente } from '../clientes/entities/cliente.entity';
 import { EventsModule } from '../events/events.module';
+import { AuthModule } from '../auth/auth.module'; // Import AuthModule
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Reserva, Mesa, Cliente]), EventsModule],
+  imports: [TypeOrmModule.forFeature([Reserva, Mesa, Cliente]), EventsModule, AuthModule], // Add AuthModule here
   controllers: [ReservasController],
   providers: [ReservasService],
+  exports: [TypeOrmModule.forFeature([Reserva])], // Export ReservaRepository
 })
 export class ReservasModule {}

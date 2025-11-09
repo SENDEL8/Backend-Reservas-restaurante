@@ -20,12 +20,11 @@ export class TasksService {
 
   @Cron(CronExpression.EVERY_MINUTE)
   async handleCronReservasInicio() {
-    this.logger.debug('Verificando inicio de reservas...');
-    
     const ahora = new Date();
     const fechaActual = ahora.toISOString().split('T')[0];
     const horaActual = ahora.toTimeString().slice(0, 5);
-
+    this.logger.debug(`[Inicio] Verificando reservas para ${fechaActual} a las ${horaActual}...`);
+    
     const reservasQueInician = await this.reservaRepository.find({
       where: {
         fecha: fechaActual,
@@ -36,8 +35,9 @@ export class TasksService {
     });
 
     if (reservasQueInician.length > 0) {
-      this.logger.log(`Encontradas ${reservasQueInician.length} reservas que inician ahora.`);
+      this.logger.log(`[Inicio] Encontradas ${reservasQueInician.length} reservas que inician ahora.`);
       for (const reserva of reservasQueInician) {
+        this.logger.log(`[Inicio] Procesando reserva ${reserva.id} (Mesa ${reserva.mesa?.numero}) - de 'confirmada' a 'en_curso'.`);
         if (reserva.mesa) {
           // Update reservation status to en_curso
           reserva.estado = 'en_curso';
@@ -45,22 +45,23 @@ export class TasksService {
           this.eventsGateway.sendUpdate('reservas_updated');
 
           // Update mesa status to ocupada
-          this.logger.log(`Cambiando estado de mesa ${reserva.mesa.id} a 'ocupada'.`);
+          this.logger.log(`[Inicio] Cambiando estado de mesa ${reserva.mesa.id} a 'ocupada'.`);
           reserva.mesa.estado = 'ocupada';
           await this.mesaRepository.save(reserva.mesa);
           this.eventsGateway.sendUpdate('mesas_updated');
         }
       }
+    } else {
+      this.logger.debug(`[Inicio] No se encontraron reservas 'confirmada' que inicien a las ${horaActual}.`);
     }
   }
 
   @Cron(CronExpression.EVERY_MINUTE)
   async handleCronReservasFin() {
-    this.logger.debug('Verificando fin de reservas...');
-
     const ahora = new Date();
     const fechaActual = ahora.toISOString().split('T')[0];
     const horaActual = ahora.toTimeString().slice(0, 5);
+    this.logger.debug(`[Fin] Verificando fin de reservas para ${fechaActual} a las ${horaActual}...`);
 
     const reservasQueTerminan = await this.reservaRepository.find({
       where: {
@@ -72,8 +73,9 @@ export class TasksService {
     });
 
     if (reservasQueTerminan.length > 0) {
-      this.logger.log(`Encontradas ${reservasQueTerminan.length} reservas que terminan ahora.`);
+      this.logger.log(`[Fin] Encontradas ${reservasQueTerminan.length} reservas que terminan ahora.`);
       for (const reserva of reservasQueTerminan) {
+        this.logger.log(`[Fin] Procesando reserva ${reserva.id} (Mesa ${reserva.mesa?.numero}) - de 'en_curso' a 'completada'.`);
         if (reserva.mesa) {
           // Update reservation status to completada
           reserva.estado = 'completada';
@@ -91,15 +93,17 @@ export class TasksService {
           });
 
           if (!proximaReserva) {
-            this.logger.log(`Cambiando estado de mesa ${reserva.mesa.id} a 'disponible'.`);
+            this.logger.log(`[Fin] Cambiando estado de mesa ${reserva.mesa.id} a 'disponible'.`);
             reserva.mesa.estado = 'disponible';
             await this.mesaRepository.save(reserva.mesa);
             this.eventsGateway.sendUpdate('mesas_updated');
           } else {
-            this.logger.log(`La mesa ${reserva.mesa.id} tiene una reserva consecutiva. No se cambia el estado a disponible.`);
+            this.logger.log(`[Fin] La mesa ${reserva.mesa.id} tiene una reserva consecutiva. No se cambia el estado a disponible.`);
           }
         }
       }
+    } else {
+      this.logger.debug(`[Fin] No se encontraron reservas 'en_curso' que terminen a las ${horaActual}.`);
     }
   }
 }

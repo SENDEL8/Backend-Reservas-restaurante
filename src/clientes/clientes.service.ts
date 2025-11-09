@@ -25,7 +25,26 @@ export class ClientesService {
   }
 
   async findAll(): Promise<Cliente[]> {
-    return this.clienteRepository.find();
+    const clientesWithReservationCount = await this.clienteRepository
+      .createQueryBuilder('cliente')
+      .leftJoin('cliente.reservas', 'reserva')
+      .addSelect('COUNT(reserva.id)', 'reservationCount')
+      .groupBy('cliente.id')
+      .orderBy('COUNT(reserva.id)', 'DESC')
+      .addOrderBy('cliente.nombre', 'ASC') // Secondary sort for consistency
+      .getRawMany();
+
+    // Map raw results back to Cliente entities
+    return clientesWithReservationCount.map(raw => {
+      const cliente = new Cliente();
+      cliente.id = raw.cliente_id;
+      cliente.nombre = raw.cliente_nombre;
+      cliente.apellido = raw.cliente_apellido;
+      cliente.telefono = raw.cliente_telefono;
+      cliente.email = raw.cliente_email;
+      cliente.reservationCount = parseInt(raw["reservationCount"], 10);
+      return cliente;
+    });
   }
 
   async findOne(id: number): Promise<Cliente> {
