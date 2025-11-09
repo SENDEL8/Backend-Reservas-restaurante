@@ -9,6 +9,9 @@ export class Cliente {
   @Column()
   nombre: string;
 
+  @Column({ nullable: true, default: '' })
+  apellido: string;
+
   @Column()
   telefono: string;
 

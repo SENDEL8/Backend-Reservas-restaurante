@@ -4,21 +4,27 @@ import { Repository } from 'typeorm';
 import { Mesa } from './entities/mesa.entity';
 import { CreateMesaDto } from './dto/create-mesa.dto';
 import { UpdateMesaDto } from './dto/update-mesa.dto';
+import { EventsGateway } from '../events/events.gateway';
 
 @Injectable()
 export class MesasService {
   constructor(
     @InjectRepository(Mesa)
     private readonly mesaRepository: Repository<Mesa>,
+    private readonly eventsGateway: EventsGateway,
   ) {}
 
   async create(createMesaDto: CreateMesaDto): Promise<Mesa> {
     const mesa = this.mesaRepository.create(createMesaDto);
-    return this.mesaRepository.save(mesa);
+    const savedMesa = await this.mesaRepository.save(mesa);
+    this.eventsGateway.sendUpdate('mesas_updated');
+    return savedMesa;
   }
 
   async findAll(): Promise<Mesa[]> {
-    return this.mesaRepository.find();
+    return this.mesaRepository.find({
+      relations: ['reservas', 'reservas.cliente'],
+    });
   }
 
   async findOne(id: number): Promise<Mesa> {
@@ -33,10 +39,20 @@ export class MesasService {
     return this.mesaRepository.find();
   }
 
+  async updateEstado(id: number, estado: 'disponible' | 'ocupada' | 'reservada' | 'mantenimiento'): Promise<Mesa> {
+    const mesa = await this.findOne(id);
+    mesa.estado = estado;
+    const updatedMesa = await this.mesaRepository.save(mesa);
+    this.eventsGateway.sendUpdate('mesas_updated');
+    return updatedMesa;
+  }
+
   async update(id: number, updateMesaDto: UpdateMesaDto): Promise<Mesa> {
     const mesa = await this.findOne(id); // Reuses findOne to check existence
     this.mesaRepository.merge(mesa, updateMesaDto);
-    return this.mesaRepository.save(mesa);
+    const updatedMesa = await this.mesaRepository.save(mesa);
+    this.eventsGateway.sendUpdate('mesas_updated');
+    return updatedMesa;
   }
 
   async remove(id: number): Promise<void> {
@@ -44,5 +60,6 @@ export class MesasService {
     if (result.affected === 0) {
       throw new NotFoundException(`Mesa con ID ${id} no encontrada`);
     }
+    this.eventsGateway.sendUpdate('mesas_updated');
   }
 }

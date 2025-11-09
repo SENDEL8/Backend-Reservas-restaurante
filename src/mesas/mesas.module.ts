@@ -3,12 +3,12 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { MesasService } from './mesas.service';
 import { MesasController } from './mesas.controller';
 import { Mesa } from './entities/mesa.entity';
-import { AuthModule } from 'src/auth/auth.module';
+import { EventsModule } from '../events/events.module';
+import { AuthModule } from '../auth/auth.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Mesa]), AuthModule],
+  imports: [TypeOrmModule.forFeature([Mesa]), EventsModule, AuthModule],
   controllers: [MesasController],
   providers: [MesasService],
-  exports: [MesasService], // Export MesasService if it needs to be used by other modules
 })
 export class MesasModule {}

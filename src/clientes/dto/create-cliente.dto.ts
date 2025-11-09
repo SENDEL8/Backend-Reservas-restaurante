@@ -5,6 +5,9 @@ export class CreateClienteDto {
   nombre: string;
 
   @IsString()
+  apellido: string; // Added apellido field
+
+  @IsString()
   telefono: string;
 
   @IsOptional()

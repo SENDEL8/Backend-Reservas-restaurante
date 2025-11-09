@@ -6,6 +6,7 @@ import { CreateReservaDto } from './dto/create-reserva.dto';
 import { UpdateReservaDto } from './dto/update-reserva.dto';
 import { Mesa } from '../mesas/entities/mesa.entity';
 import { Cliente } from '../clientes/entities/cliente.entity';
+import { EventsGateway } from '../events/events.gateway';
 
 @Injectable()
 export class ReservasService {
@@ -19,6 +20,7 @@ export class ReservasService {
     private readonly mesaRepository: Repository<Mesa>,
     @InjectRepository(Cliente)
     private readonly clienteRepository: Repository<Cliente>,
+    private readonly eventsGateway: EventsGateway,
   ) {}
 
   private async verificarDisponibilidad(fecha: string, horaInicio: string, horaFin: string, mesaId: number, reservaIdToExclude?: number): Promise<boolean> {
@@ -63,7 +65,9 @@ export class ReservasService {
       mesa,
     });
 
-    return this.reservaRepository.save(nuevaReserva);
+    const savedReserva = await this.reservaRepository.save(nuevaReserva);
+    this.eventsGateway.sendUpdate('reservas_updated');
+    return savedReserva;
   }
 
   async findAll(): Promise<Reserva[]> {
@@ -100,13 +104,17 @@ export class ReservasService {
   async update(id: number, updateReservaDto: UpdateReservaDto): Promise<Reserva> {
     const reserva = await this.findOne(id);
     this.reservaRepository.merge(reserva, updateReservaDto);
-    return this.reservaRepository.save(reserva);
+    const updatedReserva = await this.reservaRepository.save(reserva);
+    this.eventsGateway.sendUpdate('reservas_updated');
+    return updatedReserva;
   }
 
   async cancelarReserva(id: number): Promise<Reserva> {
     const reserva = await this.findOne(id);
     reserva.estado = 'cancelada';
-    return this.reservaRepository.save(reserva);
+    const cancelledReserva = await this.reservaRepository.save(reserva);
+    this.eventsGateway.sendUpdate('reservas_updated');
+    return cancelledReserva;
   }
 
   async remove(id: number): Promise<void> {
@@ -114,5 +122,6 @@ export class ReservasService {
     if (result.affected === 0) {
       throw new NotFoundException(`Reserva con ID ${id} no encontrada`);
     }
+    this.eventsGateway.sendUpdate('reservas_updated');
   }
 }

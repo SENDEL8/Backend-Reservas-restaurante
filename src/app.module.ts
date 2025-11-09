@@ -1,6 +1,7 @@
-import { Module } from '@nestjs/common';
+import { Module, NestModule, MiddlewareConsumer, RequestMethod } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ScheduleModule } from '@nestjs/schedule';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { MesasModule } from './mesas/mesas.module';
@@ -12,12 +13,17 @@ import { Cliente } from './clientes/entities/cliente.entity';
 import { Reserva } from './reservas/entities/reserva.entity';
 import { User } from './auth/entities/user.entity';
 import { Role } from './auth/entities/role.entity';
+import { HorarioMiddleware } from './middleware/horario.middleware';
+import { ReservasController } from './reservas/reservas.controller';
+import { TasksModule } from './tasks/tasks.module';
+import { EventsModule } from './events/events.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
     }),
+    ScheduleModule.forRoot(),
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
@@ -36,8 +42,16 @@ import { Role } from './auth/entities/role.entity';
     ClientesModule,
     ReservasModule,
     AuthModule,
+    TasksModule,
+    EventsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer
+      .apply(HorarioMiddleware)
+      .forRoutes({ path: 'reservas', method: RequestMethod.POST });
+  }
+}
