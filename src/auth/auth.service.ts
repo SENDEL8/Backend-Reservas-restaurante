@@ -6,6 +6,7 @@ import { User } from './entities/user.entity';
 import { Role, RoleName } from './entities/role.entity';
 import { RegisterAuthDto } from './dto/register-auth.dto';
 import { LoginAuthDto } from './dto/login-auth.dto';
+import { UpdateAuthDto } from './dto/update-auth.dto';
 
 @Injectable()
 export class AuthService {
@@ -81,6 +82,32 @@ export class AuthService {
       throw new NotFoundException(`Rol '${roleName}' no encontrado`);
     }
     user.rol = role;
+    return this.userRepository.save(user);
+  }
+
+  async updateUser(id: number, updateAuthDto: UpdateAuthDto): Promise<User> {
+    const user = await this.findOneUser(id);
+
+    if (updateAuthDto.usuario && updateAuthDto.usuario !== user.usuario) {
+      const existingUser = await this.userRepository.findOne({ where: { usuario: updateAuthDto.usuario } });
+      if (existingUser && existingUser.id !== id) {
+        throw new ConflictException('El nombre de usuario ya existe');
+      }
+    }
+
+    if (updateAuthDto.rol) {
+      const role = await this.roleRepository.findOne({ where: { rol: updateAuthDto.rol } });
+      if (!role) {
+        throw new NotFoundException(`Rol '${updateAuthDto.rol}' no encontrado`);
+      }
+      user.rol = role;
+    }
+
+    // Update other properties
+    user.nombre = updateAuthDto.nombre ?? user.nombre;
+    user.usuario = updateAuthDto.usuario ?? user.usuario;
+    // Password update should be handled separately if needed, not via a general update DTO
+
     return this.userRepository.save(user);
   }
 

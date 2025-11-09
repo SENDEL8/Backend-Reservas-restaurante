@@ -2,6 +2,7 @@ import { Controller, Post, Body, Get, UseGuards, Request, Param, ParseIntPipe, D
 import { AuthService } from './auth.service';
 import { RegisterAuthDto } from './dto/register-auth.dto';
 import { LoginAuthDto } from './dto/login-auth.dto';
+import { UpdateAuthDto } from './dto/update-auth.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { User } from './entities/user.entity';
 import { PoliciesGuard } from './guards/policies.guard';
@@ -36,6 +37,16 @@ export class AuthController {
   @Get('users')
   findAllUsers(): Promise<User[]> {
     return this.authService.findAllUsers();
+  }
+
+  @UseGuards(JwtAuthGuard, PoliciesGuard)
+  @CheckPolicies({ action: Action.Update, subject: User })
+  @Patch('users/:id')
+  updateUser(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() updateAuthDto: UpdateAuthDto,
+  ): Promise<User> {
+    return this.authService.updateUser(id, updateAuthDto);
   }
 
   @UseGuards(JwtAuthGuard, PoliciesGuard)
