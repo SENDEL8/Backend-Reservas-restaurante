@@ -42,8 +42,10 @@ export class CaslAbilityFactory {
       can(Action.Update, Reserva, 'estado', { estado: 'confirmada' });
       can(Action.Update, Reserva, 'estado', { estado: 'cancelada' });
 
-      // Cannot manage (create, update, delete) Mesas
-      cannot(Action.Manage, Mesa);
+      // Cannot create, update, or delete Mesas
+      cannot(Action.Create, Mesa);
+      cannot(Action.Update, Mesa);
+      cannot(Action.Delete, Mesa);
       // Cannot manage (create, update, delete) Users
       cannot(Action.Manage, User);
       // Cannot delete any entity generally
